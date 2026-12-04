@@ -21,6 +21,52 @@ code.
 
 ---
 
+## Architecture at a glance
+
+One Node process, one SQLite file, no external services. Eleven agent roles form a pipeline. Each role runs on a model tier, so the expensive model handles only the critical steps.
+
+```mermaid
+flowchart TB
+    U[You: browser UI] -->|one-time token, then session cookie| API
+
+    subgraph local[Your machine (loopback only, one Node process)]
+        API[Express API + WebSocket /ws] --> Q[In-process job queue]
+        Q --> W[Generation worker]
+        W --> P1[Plan: topic · brief · knowledge base]
+        P1 --> P2[Research: web search + verticals]
+        P2 --> P3[Write: semantic strategy · structure · author]
+        P3 --> P4[Verify: fact-check · SEO · quality · humanize]
+        P4 --> P5[Cover image]
+        W <--> DB[(SQLite: articles, runs, settings)]
+        W --> SEC[Secret store: AES-256-GCM at rest]
+    end
+
+    SEC --> LLM[LLM providers]
+    P2 --> WEB[Search backends]
+```
+
+- **Agent roles (11):** topic selection, brief preparation, knowledge-base
+  curation, research, semantic strategy, structure design, authoring,
+  fact-checking, SEO review, quality control, humanization. You can switch each
+  role on or off and assign it a model tier.
+- **Model routing:** four tiers: `critical`, `generation`, `standard`, `cover`.
+  Hosted providers are RouterAI, OpenRouter, or any OpenAI-compatible endpoint.
+  Ollama runs local models.
+- **Local-first data:** articles, run sheets and settings live in one SQLite file.
+  Provider keys are encrypted at rest and never sent back to the browser.
+- **Access gate:** the terminal prints a one-time startup token. The browser
+  exchanges it for an httpOnly session cookie. The API binds to `127.0.0.1` by
+  default.
+
+Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md).
+
+> [!NOTE]
+> GeneRaptor is a writing tool, not a source of truth. Articles are AI-generated:
+> review the fact-check report and the sources before publishing, and check the
+> terms of the LLM, search and image providers you connect.
+
+---
+
 ## Requirements
 
 - **Node.js 20 or newer** (the CLI and the build both need it)
